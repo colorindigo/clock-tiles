@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head><meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часы из плашек</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #000; }
+  body { display: grid; place-items: center; min-height: 100vh; }
+  /* кадр 616 × 536 вокруг телефона: фон — телефон без цифр, поверх canvas с плашками; вписан в экран */
+  .clock {
+    position: relative; width: min(100vw, 100vh * 616 / 536); aspect-ratio: 616 / 536;
+    background: url(bg-phone@3x.webp) center / 100% 100% no-repeat;
+  }
+</style>
+</head>
+<body>
+<div class="clock" id="clock"></div>
+<script type="module">
+  import { mountClockTiles } from './clock-tiles.js?v=4';
+  const q = new URLSearchParams(location.search);
+  // ?seconds — минуты:секунды вместо часов:минут, чтобы смена шла каждую секунду
+  window.__clock = mountClockTiles(document.getElementById('clock'), { seconds: q.has('seconds') });
+</script>
+</body>
+</html>
