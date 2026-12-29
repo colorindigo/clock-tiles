@@ -2,7 +2,7 @@
 //
 // Вид данных решает, каким элементом их показать; место в раскладке решает размер пикселя; акцент один — там, где «сейчас».
 // На корпус приходится один объект из пикселей и не больше двух строк обычного текста.
-import { INK, LOOP, TAU, H, Q, STEP, PAD, FILL, ROLE, FACE, keys, wave, clamp, mix, rnd, sq, disc, pill, LETTER, ICON, FAN, clock, two, sec, tick, turnH, turnM, discCells, ringCells, glide, blink, Draw } from './kit.js?v=38';
+import { INK, LOOP, TAU, H, Q, STEP, PAD, FILL, ROLE, FACE, keys, wave, clamp, mix, rnd, sq, disc, pill, LETTER, ICON, FAN, clock, two, sec, tick, turnH, turnM, discCells, ringCells, glide, blink, Draw } from './kit.js?v=42';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const DENSITY = [0.088, 0.064, 0.046];                    // сторона пикселя в долях короткой стороны места: крупно, средне, мелко

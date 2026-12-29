@@ -2,12 +2,12 @@
 //
 // Закон: в плитке один крупный объект из пикселей, всё остальное — небольшой обычный текст и цифры. Из пикселей сделан
 // либо рисунок, либо число, но не оба сразу. Числа ниже сняты с готовых 104 плиток, а не придуманы.
-import { INK, LOOP, cellsOf } from './widgets.js?v=38';
-import { keys, wave, clamp, mix, rnd } from './cards.js?v=38';
-import { theme, tint, INK_ON_RED } from './theme.js?v=38';
-import { MID } from './screens.js?v=38';
-import { easeEnter, easeExit } from './clock-tiles.js?v=38';
-export { INK, LOOP, keys, wave, clamp, mix, rnd, theme, INK_ON_RED, easeEnter, easeExit };
+import { INK, LOOP, cellsOf } from './widgets.js?v=42';
+import { keys, wave, clamp, mix, rnd } from './cards.js?v=42';
+import { theme, tint, dress, INK_ON_RED } from './theme.js?v=42';
+import { MID } from './screens.js?v=42';
+import { easeEnter, easeExit } from './clock-tiles.js?v=42';
+export { INK, LOOP, keys, wave, clamp, mix, rnd, theme, dress, INK_ON_RED, easeEnter, easeExit };
 
 /* ---------- Токены ---------- */
 export const TAU = Math.PI * 2, H = 198, Q = 89, STEP = 109, R = 22, PAD = 18;   // сторона плитки, половинка, шаг половинок, скругление, поле
@@ -217,12 +217,10 @@ export class Draw {
     if (r <= 0.3 || a < 0.02) return; if (r < 7) { const S = r * 1.84, { ctx } = this; ctx.globalAlpha = a; ctx.fillStyle = this.ink(x, y, color); this.see(x - r, y - r, x + r, y + r, color, a); ctx.beginPath(); ctx.roundRect(x - S / 2, y - S / 2, S, S, S * ROUND); ctx.fill(); ctx.globalAlpha = 1; return; }
     const n = Math.max(4, Math.round(2 * r / clamp(r * 0.3, 3.3, 9))), P = 2 * r / n; this.dots(discCells(n), x, y, P, P * FILL, color, a); this.see(x - r, y - r, x + r, y + r, color, a);
   }
-  /** Литой круг под значок или цифру: тот же растр без просветов, углы ступеней скруглены. */
-  pad(x, y, r, color, a = 1, n = 9) {
-    if (r <= 0.3 || a < 0.02) return; const { ctx } = this, P = 2 * r / n;
-    // силуэт собирается один раз в клетках и дальше только масштабируется
-    const shape = once('pad' + n, () => { const L = discCells(n), has = new Set(L.map((q) => q[0] + ',' + q[1])), o = 0.55, e = 0.05, path = new Path2D(); for (const [c, q] of L) { const l = has.has(c - 1 + ',' + q), g = has.has(c + 1 + ',' + q), u = has.has(c + ',' + (q - 1)), d = has.has(c + ',' + (q + 1)); path.roundRect(c - 0.5 - e, q - 0.5 - e, 1 + 2 * e, 1 + 2 * e, [l || u ? 0 : o, g || u ? 0 : o, g || d ? 0 : o, l || d ? 0 : o]); } return path; });
-    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = this.ink(x, y, color); this.see(x - r, y - r, x + r, y + r, color, a); ctx.translate(x, y); ctx.scale(P, P); ctx.fill(shape); ctx.restore(); ctx.globalAlpha = 1;
+  /** Литой круг под значок или цифру: гладкий край. Из пикселей — рисунок на нём, а не подложка. */
+  pad(x, y, r, color, a = 1) {
+    if (r <= 0.3 || a < 0.02) return; const { ctx } = this;
+    ctx.globalAlpha = a; ctx.fillStyle = this.ink(x, y, color); this.see(x - r, y - r, x + r, y + r, color, a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
   /** Кольцо и дуга: клетки по кругу; у дуги from и to — доли круга от верха. */
   loop(r, w) { const thin = w < 2.6, R = Math.max(1, Math.round(r / (thin ? 4.4 : w / FILL))); return { P: r / R, S: thin ? Math.max(1.7, w * 1.1) : r / R * FILL, L: ringCells(R) }; }

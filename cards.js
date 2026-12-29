@@ -1,7 +1,7 @@
 // Карточки с двух других картинок владельца, в нашем стиле и из точек: четыре про растения (свет, влажность, полив, почва)
 // и девять графиков. Координаты — единицы карточки 188 × 198, петля 8 с — как у остальных виджетов.
-import { INK, LOOP, cellsOf } from './widgets.js?v=38';
-import { easeEnter, easeExit } from './clock-tiles.js?v=38';
+import { INK, LOOP, cellsOf } from './widgets.js?v=42';
+import { easeEnter, easeExit } from './clock-tiles.js?v=42';
 
 const TAU = Math.PI * 2;
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), mix = (a, b, p) => a + (b - a) * p;

@@ -1,18 +1,18 @@
 // Сцена: часы посередине, вокруг восемь карточек, дальше — стена карточек и экранов до края окна и за ним; под всем — подложка из точек.
 // Два вида — изометрия и фронтальный, между ними поворот камеры. Сцену можно тянуть.
 // Координаты — единицы фрейма Figma; (u, v) — оси колонок и рядов экрана часов, z — высота над ним.
-import { mountClockTiles, dotDigits, DIGITS_PHONE, DOT_SECTION, SCREEN_MID, easeEnter, easeExit } from './clock-tiles.js?v=38';
-import { mountWidgets, slab, cellsOf, CARD, BODY, KNOB } from './widgets.js?v=38';
-import { theme } from './theme.js?v=38';
-import { CARDS } from './cards.js?v=38';
-import { TILES } from './tiles.js?v=38';
-import { makeScreens } from './screens.js?v=38';
-import { wall, SCREEN } from './wall.js?v=38';
-import { mountGround, GROUNDS } from './ground.js?v=38';
-import { squircle, hair, camera, unproject, sweep } from './camera.js?v=38';
-import { DEVICE } from './device.js?v=38';
+import { mountClockTiles, dotDigits, DIGITS_PHONE, DOT_SECTION, SCREEN_MID, easeEnter, easeExit } from './clock-tiles.js?v=42';
+import { mountWidgets, WIDGETS, slab, cellsOf, CARD, BODY, KNOB } from './widgets.js?v=42';
+import { theme, dress } from './theme.js?v=42';
+import { CARDS } from './cards.js?v=42';
+import { CONTROL_WIDGETS, CONTROLS, STEPS, optionAt } from './controls.js?v=42';
+import { TILES } from './tiles.js?v=42';
+import { makeScreens, NAMES } from './screens.js?v=42';
+import { wall, SCREEN } from './wall.js?v=42';
+import { mountGround, GROUNDS } from './ground.js?v=42';
+import { squircle, hair, camera, unproject, sweep } from './camera.js?v=42';
+import { DEVICE } from './device.js?v=42';
 
-const BAR = 44;                                           // полоса внизу под переключателем, px
 const TURN_MS = 1200;                                     // полный поворот камеры
 const GROW = { u: 204, v: 62 };                           // на сколько телефон шире и выше под цифры виджетов; g — доля роста 0…1
 const PHONE = { u: 113, v: 826.3, w: 713.4, h: 168.3, r: 28.9 };   // стекло телефона
@@ -22,18 +22,18 @@ const row = (names, u, v, s = S, step = STEP) => Object.fromEntries(names.map((n
 // place — [u, v, масштаб] каждой карточки в каждом виде; fit — доля окна под часы и восемь карточек (телефон из макета, выросший), дальше идёт стена
 const LAYOUTS = {
   wide: {
-    iso: { ...row(['steps', 'sleep', 'heart', 'today'], 49.5, 603), ...row(['view', 'focus', 'weather', 'training'], 49.5, 1114) },
-    front: { ...row(['steps', 'sleep', 'heart', 'today'], 41, 571), ...row(['view', 'focus', 'weather', 'training'], 41, 1072) },
+    iso: { ...row(['steps', 'digits', 'show', 'heart'], 49.5, 603), ...row(['view', 'theme', 'tone', 'ground'], 49.5, 1114) },
+    front: { ...row(['steps', 'digits', 'show', 'heart'], 41, 571), ...row(['view', 'theme', 'tone', 'ground'], 41, 1072) },
     fit: [0.8, 0.84],
   },
   tall: {
     iso: {
-      ...row(['steps', 'heart'], 594.5, 288, 205 / CARD.w, 262), ...row(['sleep', 'today'], 594.5, 550, 205 / CARD.w, 262),
-      ...row(['view', 'focus'], -161.5, 1084, 205 / CARD.w, 262), ...row(['weather', 'training'], -161.5, 1346, 205 / CARD.w, 262),
+      ...row(['steps', 'digits'], 594.5, 288, 205 / CARD.w, 262), ...row(['heart', 'show'], 594.5, 550, 205 / CARD.w, 262),
+      ...row(['view', 'theme'], -161.5, 1084, 205 / CARD.w, 262), ...row(['tone', 'ground'], -161.5, 1346, 205 / CARD.w, 262),
     },
     front: {
-      ...row(['steps', 'sleep'], 104.5, 2, 330 / CARD.w, 400), ...row(['heart', 'today'], 104.5, 402, 330 / CARD.w, 400),
-      ...row(['view', 'focus'], 104.5, 1072, 330 / CARD.w, 400), ...row(['weather', 'training'], 104.5, 1472, 330 / CARD.w, 400),
+      ...row(['steps', 'heart'], 104.5, 2, 330 / CARD.w, 400), ...row(['digits', 'show'], 104.5, 402, 330 / CARD.w, 400),
+      ...row(['view', 'theme'], 104.5, 1072, 330 / CARD.w, 400), ...row(['tone', 'ground'], 104.5, 1472, 330 / CARD.w, 400),
     },
     fit: [0.86, 0.94],
   },
@@ -113,14 +113,15 @@ function drawFloor(ctx, w, dpr) {                          // два конту�
 export function mountScene(container) {
   const under = document.createElement('div'); under.style.cssText = 'position:absolute;inset:0'; container.appendChild(under);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const read = () => ({ front: location.hash.includes('front') ? 1 : 0, clean: location.hash.includes('clean') ? 1 : 0, old: location.hash.includes('old') ? 1 : 0, light: location.hash.includes('light') ? 1 : 0, bg: Math.min(GROUNDS.length, Math.max(1, +(location.hash.match(/\d/) || [1])[0])) - 1 });
+  const read = () => ({ front: location.hash.includes('front') ? 1 : 0, clean: location.hash.includes('clean') ? 1 : 0, old: location.hash.includes('old') ? 1 : 0, light: location.hash.includes('light') ? 1 : 0, warm: location.hash.includes('warm') ? 1 : 0, bg: Math.min(GROUNDS.length, Math.max(1, +(location.hash.match(/\d/) || [1])[0])) - 1 });
   const DIGITS = [dotDigits(cellsOf), DIGITS_PHONE]; let face = read().old, g = 1 - face, grow = null;   // цифры часов: как в виджетах или как в макете телефона
-  let size = { w: 1, h: 1 }, p = read().front, goal = p, turn = null, w = null, raf = 0, over = false, hoverAt = null;
+  let size = { w: 1, h: 1 }, p = read().front, goal = p, turn = null, w = null, raf = 0, over = false, hoverAt = {}, slides = {};
   let bare = read().clean, cl = bare;                     // bare — оставить только часы и точки, cl — сколько карточек уже убрано
-  let painted = false; const ui = { hover: 0 }, pan = { u: 0, v: 0, du: 0, dv: 0 }, born = performance.now(); let frozen = null;
+  let painted = false; const ui = { h: {}, v: {}, count: 0 }, pan = { u: 0, v: 0, du: 0, dv: 0 }, born = performance.now(); let frozen = null;
   const ground = mountGround(under), screens = makeScreens(); ground.set(read().bg);
 
-  /* ---------- Переключатели внизу ---------- */
+  /* ---------- Кнопки для клавиатуры ---------- */
+  // Настройки живут в виджетах у часов. Эта полоса — те же настройки для клавиатуры: видна, только пока в ней фокус.
   // Красный слой с чёрными подписями лежит поверх и открыт только под ручкой, поэтому подпись меняет цвет ровно по её краю.
   const bar = document.createElement('div'); bar.className = 'scene-bar'; container.appendChild(bar);
   function pill(title, faces, pick) {
@@ -129,31 +130,47 @@ export function mountScene(container) {
     const list = [...el.querySelectorAll('button')]; list.forEach((b, i) => b.addEventListener('click', () => pick(i))); bar.appendChild(el);
     return { move: (v) => el.style.setProperty('--p', v), mark: (i) => list.forEach((b, q) => b.setAttribute('aria-pressed', String(q === i))), el };
   }
-  const views = pill('Вид сцены', [['3D', 'изометрия'], ['2D', 'фронтально']], (i) => go(i));
-  const grounds = pill('Фон из точек', GROUNDS.map((n, i) => [String(i + 1), n]), (i) => back(i)); grounds.el.classList.add('pill--slide');
-  const shows = pill('Что на экране', [['Всё', 'часы и карточки'], ['Часы', 'только часы и фон']], (i) => { bare = i; mark(); save(); if (reduced) { cl = i; look(); } }); shows.el.classList.add('pill--slide', 'pill--word');
-  const faces = pill('Цифры часов', [['5×7', 'как в виджетах'], ['4×5', 'как в макете телефона']], (i) => { setFace(i); mark(); save(); }); faces.el.classList.add('pill--slide', 'pill--word');
-  const skins = pill('Тема', [['Ночь', 'светлое на чёрном'], ['День', 'инверсия: чёрное на светлом']], (i) => {
-    if (i === +theme.light) return; const r = skins.el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, run = () => { paint(i); mark(); save(); };
+  const views = pill('Вид сцены', [['3D', 'изометрия'], ['2D', 'фронтально']], (i) => SET.view(i));
+  const grounds = pill('Фон из точек', GROUNDS.map((n, i) => [String(i + 1), n]), (i) => SET.ground(i)); grounds.el.classList.add('pill--slide');
+  const shows = pill('Что на экране', [['Всё', 'часы и карточки'], ['Часы', 'только часы и фон']], (i) => SET.show(i)); shows.el.classList.add('pill--slide', 'pill--word');
+  const faces = pill('Цифры часов', [['5×7', 'как в виджетах'], ['4×5', 'как в макете телефона']], (i) => SET.digits(i)); faces.el.classList.add('pill--slide', 'pill--word');
+  const skins = pill('Тема', [['Ночь', 'светлое на чёрном'], ['День', 'инверсия: чёрное на светлом']], (i) => SET.theme(i, middle(skins))); skins.el.classList.add('pill--slide', 'pill--word');
+  const lamps = pill('Режим темы', [['Холод', 'сине-серый тон'], ['Тепло', 'розовый тон']], (i) => SET.tone(i, middle(lamps))); lamps.el.classList.add('pill--slide', 'pill--word', 'pill--wide');
+  // настройка: как включить вариант и какой включён; ими пользуются и виджеты, и кнопки
+  const SET = {
+    view: (i) => go(i), theme: (i, at) => reveal(at, i, +theme.warm), tone: (i, at) => reveal(at, +theme.light, i), ground: (i) => back(i),
+    digits: (i) => { setFace(i); mark(); save(); }, show: (i) => { bare = i; mark(); save(); if (reduced) { cl = i; look(); } },
+  };
+  const GET = { theme: () => +theme.light, tone: () => +theme.warm, digits: () => face, show: () => bare, ground: () => ground.mode };
+  // плашки виджетов едут к включённым вариантам
+  function settle() {
+    for (const n in GET) {
+      const to = GET[n](), v = ui.v[n]; if (v === undefined || reduced) { ui.v[n] = to; slides[n] = null; continue; }
+      if (v !== to && !(slides[n] && slides[n].to === to)) slides[n] = { from: v, to, t: performance.now() };
+    }
+  }
+  function middle({ el }) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+  function reveal([x, y], light, warm) {
+    if (light === +theme.light && warm === +theme.warm) return; const run = () => { paint(light, warm); mark(); save(); };
     if (reduced || !document.startViewTransition) { run(); return; }                      // новая тема раскрывается кругом от тумблера
     document.startViewTransition(run).ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`] }, { duration: 900, easing: 'cubic-bezier(.72, 0, 0, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
-  }); skins.el.classList.add('pill--slide', 'pill--word');
-  function paint(i) { theme.light = !!i; document.documentElement.classList.toggle('light', !!i); screens.repaint(); ground.repaint(); if (w) ground.draw(w, performance.now()); if (painted) { widgets.repaint(); clock.repaint(); } }
+  }
+  function paint(light, warm) { dress(light, warm); screens.repaint(); ground.repaint(); if (w) ground.draw(w, performance.now()); if (painted) { widgets.repaint(); clock.repaint(); } }
   // телефон растёт или возвращается к размеру макета вместе со сменой цифр
   function setFace(i) { if (i === face) return; face = i; clock.setDigits(DIGITS[i]); if (reduced) { g = 1 - i; look(); } else grow = { from: g, to: 1 - i, t: performance.now() }; }
-  const mark = () => { skins.mark(+theme.light); skins.move(+theme.light); faces.mark(face); faces.move(face); shows.mark(bare); shows.move(bare); views.mark(goal); grounds.mark(ground.mode); grounds.move(ground.mode); };
-  const save = () => { const h = [goal ? 'front' : '', ground.mode ? String(ground.mode + 1) : '', bare ? 'clean' : '', face ? 'old' : '', theme.light ? 'light' : ''].filter(Boolean).join('-'); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
+  const mark = () => { settle(); skins.mark(+theme.light); skins.move(+theme.light); lamps.mark(+theme.warm); lamps.move(+theme.warm); faces.mark(face); faces.move(face); shows.mark(bare); shows.move(bare); views.mark(goal); grounds.mark(ground.mode); grounds.move(ground.mode); };
+  const save = () => { const h = [goal ? 'front' : '', ground.mode ? String(ground.mode + 1) : '', bare ? 'clean' : '', face ? 'old' : '', theme.light ? 'light' : '', theme.warm ? 'warm' : ''].filter(Boolean).join('-'); history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); };
   // номер выбирает, что запустит нажатие, и сразу показывает это от часов
   function back(i) {
     ground.set(i); mark(); save(); const { cam: c, k, ox, oy } = w, u = PHONE.u + PHONE.w / 2, v = PHONE.v + PHONE.h / 2;
     poke(ox + k * (u * c.ux + v * c.vx), oy + k * (u * c.uy + v * c.vy));
   }
-  function poke(x, y) { if (!reduced) ground.hit(w, x, y, size.w, size.h + BAR); }
+  function poke(x, y) { if (!reduced) ground.hit(w, x, y, size.w, size.h); }
 
-  const measure = () => { const r = container.getBoundingClientRect(); size = { w: r.width, h: r.height - BAR }; };
+  const measure = () => { const r = container.getBoundingClientRect(); size = { w: r.width, h: r.height }; };
   // вид: камера, раскладка между двумя видами и масштаб, при котором часы с восемью карточками занимают свою долю окна
   function look() {
-    const cam = camera(p), kind = size.w >= (size.h + BAR) * 0.8 ? 'wide' : 'tall', L = LAYOUTS[kind], place = {};
+    const cam = camera(p), kind = size.w >= size.h * 0.8 ? 'wide' : 'tall', L = LAYOUTS[kind], place = {};
     for (const n in L.iso) place[n] = L.iso[n].map((a, i) => mix(a, L.front[n][i], p) + (i === 1 ? side(L.iso[n][1], 830, V) * g : 0));
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     const X = (u, v) => u * cam.ux + v * cam.vx, Y = (u, v, z) => u * cam.uy + v * cam.vy - z * cam.zy;
@@ -169,7 +186,7 @@ export function mountScene(container) {
     const k = Math.min(size.w / (x1 - x0), size.h / (y1 - y0)) * mix(L.fit[0], L.fit[1], g);
     const ox = size.w / 2 - k * ((x0 + x1) / 2 - X(pan.u, pan.v)), oy = size.h / 2 - k * ((y0 + y1) / 2 - Y(pan.u, pan.v, 0));
     // что из стены видно в окне
-    const list = Object.entries(place), tv = [], H = size.h + BAR;
+    const list = Object.entries(place), tv = [], H = size.h;
     for (const c of wall(kind)) {
       const u = mix(c.iso[0], c.front[0], p) + c.du * U * g, v = mix(c.iso[1], c.front[1], p) + c.dv * V * g, s = mix(c.iso[2], c.front[2], p), a = c.w * s, b = 198 * s, e = 40;
       const xs = [X(u, v), X(u + a, v), X(u, v + b), X(u + a, v + b)], ys = [Y(u, v, 0), Y(u + a, v, 0), Y(u, v + b, 0), Y(u + a, v + b, 0)];
@@ -179,6 +196,7 @@ export function mountScene(container) {
     // карточки уходят от часов к краям: каждая сжимается в свой центр
     if (cl > 0) {
       const far = Math.hypot(size.w, H) / 2, fold = (all, W) => all.flatMap(([n, [u, v, s]]) => {
+        if (n === 'show') return [[n, [u, v, s]]];                 // остаётся у часов: им же стена и возвращается
         const a = (TILES[n] ? 198 : W) * s / 2, b = 99 * s, x = ox + k * X(u + a, v + b), y = oy + k * Y(u + a, v + b, 0);
         const q = clamp(cl * 1.7 - 0.7 * Math.min(1, Math.hypot(x - size.w / 2, y - size.h / 2) / far)), z = bare ? 1 - easeExit(q) : easeEnter(1 - q);
         return z < 0.02 ? [] : [[n, [u + a * (1 - z), v + b * (1 - z), s * z]]];
@@ -191,9 +209,10 @@ export function mountScene(container) {
 
   const lights = new Map();                               // экраны под курсором: доля светлой темы
   const clockTime = () => (frozen != null ? frozen : reduced ? 5 : (performance.now() - born) / 1000);
-  paint(read().light); mark(); measure(); look();
+  paint(read().light, read().warm); mark(); measure(); look();
+  ui.count = Object.keys({ ...WIDGETS, ...CARDS, ...TILES, ...CONTROL_WIDGETS }).length + NAMES.length;
   const widgets = mountWidgets(under, {
-    extra: { ...CARDS, ...TILES }, state: () => w,
+    extra: { ...CARDS, ...TILES, ...CONTROL_WIDGETS }, state: () => w,
     under(ctx, s, dpr, seat) {
       drawFloor(ctx, s, dpr); drawItems(ctx, FLOOR, s, dpr);
       for (const [, q] of s.tv) { seat(ctx, s, q); slab(ctx, s.cam, SCREEN); }
@@ -234,10 +253,11 @@ export function mountScene(container) {
     if (grow) {
       const q = clamp((now - grow.t) / 760); g = mix(grow.from, grow.to, grow.to ? easeEnter(q) : easeExit(q)); dirty = true; if (q >= 1) grow = null;
     }
-    if (hoverAt) {
-      const q = clamp((now - hoverAt.t) / (over ? 300 : 500)); ui.hover = mix(hoverAt.from, over ? 1 : 0, over ? easeEnter(q) : easeExit(q)); dirty = true;
-      if (q >= 1) hoverAt = null;
+    for (const n of CONTROLS) if (hoverAt[n]) {
+      const on = over === n, q = clamp((now - hoverAt[n].t) / (on ? 300 : 500)); ui.h[n] = mix(hoverAt[n].from, on ? 1 : 0, on ? easeEnter(q) : easeExit(q)); dirty = true;
+      if (q >= 1) hoverAt[n] = null;
     }
+    for (const n in slides) if (slides[n]) { const { from, to, t } = slides[n], q = clamp((now - t) / 760); ui.v[n] = q < 1 ? mix(from, to, to > from ? easeEnter(q) : easeExit(q)) : to; dirty = true; if (q >= 1) slides[n] = null; }
     for (const [n, l] of lights) {                          // экран под курсором переворачивается в светлую тему россыпью
       const on = n === lit, q = clamp((now - l.t) / (on ? 420 : 560)); l.v = mix(l.from, on ? 1 : 0, on ? easeEnter(q) : easeExit(q)); screens.light(n, l.v);
       if (q >= 1 && !on) { screens.light(n, 0); lights.delete(n); }
@@ -246,20 +266,21 @@ export function mountScene(container) {
     ground.draw(w, now);
   }
 
-  /* ---------- Мышь: карточка View переключает вид, нажатие в любом другом месте оживляет подложку, движение тянет сцену ---------- */
+  /* ---------- Мышь: карточки-настройки переключают сцену, нажатие в любом другом месте оживляет подложку, движение тянет сцену ---------- */
   const plane = (e) => { const r = container.getBoundingClientRect(); return unproject(w.cam, (e.clientX - r.left - w.ox) / w.k, (e.clientY - r.top - w.oy) / w.k); };
-  const at = (e) => { if (cl > 0.3) return false; const [u, v] = plane(e), [a, b, s] = w.place.view, x = (u - a) / s, y = (v - b) / s; return x > 8 && x < CARD.w - 8 && y > 52 && y < 152; };
+  const at = (e) => { const [u, v] = plane(e); for (const n of CONTROLS) { if (cl > 0.3 && n !== 'show') continue; const [a, b, s] = w.place[n], x = (u - a) / s, y = (v - b) / s; if (x > 8 && x < CARD.w - 8 && y > 52 && y < 152) return { n, i: optionAt(n, x) }; } return null; };
   let drag = null, lit = null;
   const shine = (n) => { if (n === lit) return; for (const q of [lit, n]) if (q) { const l = lights.get(q) || { v: 0 }; lights.set(q, { v: l.v, from: l.v, t: performance.now() }); } lit = n; };
   const el = clock.canvas; el.style.touchAction = 'none'; el.style.cursor = 'grab';
-  const setOver = (v) => { if (v !== over) { over = v; hoverAt = { from: ui.hover, t: performance.now() }; el.style.cursor = v ? 'pointer' : 'grab'; } };
+  const setOver = (v) => { if (v !== over) { for (const n of [over, v]) if (n) hoverAt[n] = { from: ui.h[n] || 0, t: performance.now() }; over = v; el.style.cursor = v ? 'pointer' : 'grab'; } };
   const FAR = 2400;
   function shift(du, dv) { pan.u = Math.max(-FAR, Math.min(FAR, pan.u + du)); pan.v = Math.max(-FAR, Math.min(FAR, pan.v + dv)); }
   const onMove = (e) => {
     if (!drag) {
-      setOver(at(e)); const [u, v] = plane(e), c = w.tv.find(([, [a, b, s]]) => u > a && u < a + SCREEN.w * s && v > b && v < b + SCREEN.h * s); shine(c && e.pointerType === 'mouse' ? c[0] : null); return;
+      setOver((at(e) || {}).n || false); const [u, v] = plane(e), c = w.tv.find(([, [a, b, s]]) => u > a && u < a + SCREEN.w * s && v > b && v < b + SCREEN.h * s); shine(c && e.pointerType === 'mouse' ? c[0] : null); return;
     }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) drag.moved = true; if (!drag.moved) return;
+    if (drag.knob && drag.knob.n !== 'view') { const { n } = drag.knob, m = STEPS[n]; slides[n] = null; ui.v[n] = Math.min(m, Math.max(0, drag.v + dx / drag.span * (m > 1 ? 2 : 1))); look(); return; }
     turn = null;
     if (drag.knob) { p = clamp(drag.p + dx / drag.span); look(); return; }
     const [du, dv] = unproject(w.cam, (e.clientX - drag.lx) / w.k, (e.clientY - drag.ly) / w.k), dt = Math.max(1, e.timeStamp - drag.t);
@@ -267,16 +288,17 @@ export function mountScene(container) {
   };
   const onDown = (e) => {
     if (e.button) return; const knob = at(e); e.preventDefault(); el.setPointerCapture(e.pointerId); pan.du = pan.dv = 0; if (!knob) el.style.cursor = 'grabbing';
-    drag = { knob, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: e.timeStamp, p, span: Math.max(90, (KNOB.x1 - KNOB.x0) * w.place.view[2] * w.k * 1.3), moved: false };
+    drag = { knob, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: e.timeStamp, p, v: knob ? ui.v[knob.n] : 0, span: Math.max(90, (KNOB.x1 - KNOB.x0) * w.place.view[2] * w.k * 1.3), moved: false };
   };
   const onUp = (e) => {
     if (!drag) return; const d = drag; drag = null; el.style.cursor = over ? 'pointer' : 'grab';
-    if (d.knob) go(d.moved ? (p > 0.5 ? 1 : 0) : 1 - goal); else if (!d.moved) { pan.du = pan.dv = 0; const r = container.getBoundingClientRect(); poke(e.clientX - r.left, e.clientY - r.top); }
+    if (d.knob && d.knob.n !== 'view') { const { n, i } = d.knob, now = GET[n](), to = d.moved ? Math.round(ui.v[n]) : STEPS[n] > 1 ? i : 1 - now; if (to === now && d.moved) settle(); else SET[n](to, [e.clientX, e.clientY]); }
+    else if (d.knob) go(d.moved ? (p > 0.5 ? 1 : 0) : 1 - goal); else if (!d.moved) { pan.du = pan.dv = 0; const r = container.getBoundingClientRect(); poke(e.clientX - r.left, e.clientY - r.top); }
     else if (p !== goal) go(goal); else if (e.timeStamp - d.t > 80) pan.du = pan.dv = 0;
   };
   el.addEventListener('pointermove', onMove); el.addEventListener('pointerdown', onDown); el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', () => { drag = null; if (p !== goal) go(goal); }); el.addEventListener('pointerleave', () => { if (!drag) { setOver(false); shine(null); } });
-  const onHash = () => { const h = read(); if (h.bg !== ground.mode) ground.set(h.bg); bare = h.clean; setFace(h.old); if (h.light !== +theme.light) paint(h.light); go(h.front); }; window.addEventListener('hashchange', onHash);
+  el.addEventListener('pointercancel', () => { drag = null; settle(); if (p !== goal) go(goal); }); el.addEventListener('pointerleave', () => { if (!drag) { setOver(false); shine(null); } });
+  const onHash = () => { const h = read(); if (h.bg !== ground.mode) ground.set(h.bg); bare = h.clean; setFace(h.old); if (h.light !== +theme.light || h.warm !== +theme.warm) paint(h.light, h.warm); go(h.front); }; window.addEventListener('hashchange', onHash);
 
   const ro = new ResizeObserver(() => { measure(); look(); ground.resize(); widgets.resize(); });
   ro.observe(container); ground.resize();

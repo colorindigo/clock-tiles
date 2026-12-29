@@ -2,9 +2,9 @@
 // руководства TX-6 (teenage.engineering/guides/tx-6). Всё живёт в одном темпе: 100 BPM, шаг 1/16 = 0.15 с.
 //
 // Рисунок — буфер 48 × 64, на экране он раздвинут до квадрата 64 × 64: 0 — фон, 1 — пиксель, 2 — красный. Красным идёт то, что сейчас крутят или что включено.
-import { BITS } from './screens-data.js?v=38';
-import { theme } from './theme.js?v=38';
-import { easeEnter, easeExit } from './clock-tiles.js?v=38';
+import { BITS } from './screens-data.js?v=42';
+import { theme, tone } from './theme.js?v=42';
+import { easeEnter, easeExit } from './clock-tiles.js?v=42';
 
 export const W = 48, H = 64, BEAT = 0.6;
 const STEP = BEAT / 4;
@@ -366,7 +366,7 @@ const onRed = (b, i) => {
   return see(0, -1) && see(0, 1) && see(-1, 0) && see(1, 0);
 };
 // 0 — пусто (виден корпус), 1 — рисунок, 2 — красный; под курсором: 3 — рисунок, 4 — фон; 5 — чёрное на красном
-const DARK = [0, 0, 0], PALE = [225, 229, 234], RED = [255, 6, 2];
+const BLACK = [0, 0, 0], RED = [255, 6, 2];
 /** Набор экранов: draw(имена, t) обновляет картинки, image(имя) отдаёт холст. Повторы одного экрана делят картинку. */
 // У сплошных плашек снимаем угловые плитки, у крупных — ступенькой: угол плашки скруглён, а не прямой. 6 — снятая плитка.
 function trim(b) {
@@ -416,7 +416,7 @@ export function makeScreens(scale = 8) {
           if (v !== s.last[i]) { same = false; s.last[i] = v; s.busy[i] = 1; }
         }
         const dt = t - s.t; s.t = t; if (same && !s.live && s.canvas) continue;
-        const ink = theme.light ? DARK : PALE, bg = theme.light ? PALE : DARK, C = [bg, ink, RED, bg, ink, DARK]; s.live = warm(s, C, dt);
+        const ink = tone('#e1e5ea'), bg = tone('#000'), C = [bg, ink, RED, bg, ink, BLACK]; s.live = warm(s, C, dt);
         for (let i = 0; i < b.length; i++) { const k = i * 4, h = i * 8 + 4; data.data[k] = s.hot[h]; data.data[k + 1] = s.hot[h + 1]; data.data[k + 2] = s.hot[h + 2]; data.data[k + 3] = s.hot[h + 3]; }
         sc.putImageData(data, 0, 0);
         if (!s.canvas) { s.canvas = make(WIDE * scale, H * scale); s.ctx = s.canvas.getContext('2d'); }

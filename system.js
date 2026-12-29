@@ -1,12 +1,12 @@
 // Витрина дизайн-системы: элементы, раскладки, сборщик и бесконечная стена. Плитки рисует тот же холст, что и на сцене часов.
-import { mountWidgets } from './widgets.js?v=38';
-import { camera, unproject } from './camera.js?v=38';
-import { INK, TAU, FAN, theme, wave, clamp, mix, easeEnter, easeExit, sq, FACE, clock, tick, turnH, turnM, Draw } from './kit.js?v=38';
-import { ELEMENTS, KINDS, SETS, LAYOUTS, TONES, GRAIN, PANEL, CLOCKS, recipe, build, count, elementsFor, fits, parse, print } from './builder.js?v=38';
+import { mountWidgets } from './widgets.js?v=42';
+import { camera, unproject } from './camera.js?v=42';
+import { INK, TAU, FAN, theme, wave, clamp, mix, easeEnter, easeExit, sq, FACE, dress, clock, tick, turnH, turnM, Draw } from './kit.js?v=42';
+import { ELEMENTS, KINDS, SETS, LAYOUTS, TONES, GRAIN, PANEL, CLOCKS, recipe, build, count, elementsFor, fits, parse, print } from './builder.js?v=42';
 
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, live = new Set();
 const flags = () => location.hash.slice(1).split('-');
-let p = flags().includes('front') ? 1 : 0, goal = p, turn = null; theme.light = flags().includes('light'); document.documentElement.classList.toggle('light', theme.light);
+let p = flags().includes('front') ? 1 : 0, goal = p, turn = null; dress(flags().includes('light'), flags().includes('warm'));
 
 // предлог держится за следующее слово, тире — за предыдущее
 const NB = String.fromCharCode(160), glue = (s) => s.replace(/(^|[ \u00a0])([а-яё]{1,2}) /gi, `$1$2${NB}`).replace(/ —/g, `${NB}—`);
@@ -30,7 +30,7 @@ function grid(el, items, { min = 190, cols = 0, at = null } = {}) {
 let frozen = null;
 
 /* ---------- Поворот и тема ---------- */
-const switches = [['Вид', ['3D', '2D'], () => goal, (i) => { goal = i; if (reduced) p = i; else turn = { from: p, to: i, t: performance.now() }; save(); }], ['Тема', ['Ночь', 'День'], () => +theme.light, (i) => { theme.light = !!i; document.documentElement.classList.toggle('light', !!i); live.forEach((g) => g.repaint()); save(); }]].map(([name, L, get, set]) => {
+const switches = [['Вид', ['3D', '2D'], () => goal, (i) => { goal = i; if (reduced) p = i; else turn = { from: p, to: i, t: performance.now() }; save(); }], ['Тема', ['Ночь', 'День'], () => +theme.light, (i) => { dress(i, theme.warm); live.forEach((g) => g.repaint()); save(); }], ['Режим', ['Холод', 'Тепло'], () => +theme.warm, (i) => { dress(theme.light, i); live.forEach((g) => g.repaint()); save(); }]].map(([name, L, get, set]) => {
   const box = document.createElement('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name); $('switches').appendChild(box);
   const list = L.map((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.addEventListener('click', () => { set(i); mark(); }); box.appendChild(b); return b; }), mark = () => list.forEach((b, i) => b.setAttribute('aria-pressed', String(i === get()))); mark(); return mark;
 });
@@ -82,7 +82,7 @@ function load(r, jump) {
   if (at) box.querySelector(`[data-key="${at}"]`)?.focus({ preventScroll: true });
   for (const g of stage) { g.set(0, build(r)); g.refresh(); } $('code').textContent = print(r); save(); if (jump) $('lab').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
 }
-const save = () => { try { history.replaceState(null, '', '#' + [goal ? 'front' : '', theme.light ? 'light' : '', 'w=' + print(cur)].filter(Boolean).join('-')); } catch { /* браузер ограничивает частоту — адрес обновится при следующем выборе */ } };
+const save = () => { try { history.replaceState(null, '', '#' + [goal ? 'front' : '', theme.light ? 'light' : '', theme.warm ? 'warm' : '', 'w=' + print(cur)].filter(Boolean).join('-')); } catch { /* браузер ограничивает частоту — адрес обновится при следующем выборе */ } };
 $('mix').addEventListener('click', () => load(recipe(Math.floor(Math.random() * 1e6))));
 $('copy').addEventListener('click', async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(`build(parse('${print(cur)}'))`); b.textContent = 'Скопировано'; } catch { b.textContent = 'Не вышло, рецепт ниже'; } setTimeout(() => { b.textContent = 'Скопировать рецепт'; }, 1600); });
 const total = count(), nice = (n) => n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0');

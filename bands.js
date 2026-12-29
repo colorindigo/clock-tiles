@@ -1,7 +1,7 @@
 // Экраны фитнес-браслетов: в плитке 198 × 198 стоят две вертикальные капсулы 89 × 198. Набор экранов — по функциям
 // Mi Band, Huawei Band и Galaxy Fit (шаги, пульс, сон, кислород, дыхание, стресс, погода, музыка, таймер, будильник, поиск
 // телефона, цели дня); рисунок и движение свои. Закон тот же: один объект из пикселей и не больше двух строк текста.
-import { INK, LOOP, TAU, H, Q, STEP, FILL, FACE, keys, wave, clamp, mix, rnd, easeEnter, sq, enter, leave, during, bits, ICON, MAN, LETTER, clock, sec, tick, discCells, ringCells, glide, troupe, place, Draw } from './kit.js?v=38';
+import { INK, LOOP, TAU, H, Q, STEP, FILL, FACE, keys, wave, clamp, mix, rnd, easeEnter, sq, enter, leave, during, bits, ICON, MAN, LETTER, clock, sec, tick, discCells, ringCells, glide, troupe, place, Draw } from './kit.js?v=42';
 
 const K = { on: [INK.on, 1], dim: [INK.wall, 1], hot: [INK.red, 1], text: INK.on, soft: INK.dim };          // роли на чёрной капсуле
 const L = { on: ['#000', 1], dim: ['#000', 0.14], hot: [INK.red, 1], text: '#000', soft: '#000' };          // на светлой

@@ -3,14 +3,14 @@
 // Точки лежат на полу сцены и поворачиваются вместе с камерой. Рисует видеокарта, и только когда есть что менять.
 //
 // У каждой точки свой порог, вариант задаёт плотность: где плотность выше порога — точка есть.
-import { theme } from './theme.js?v=38';
-import { easeEnter, easeExit } from './clock-tiles.js?v=38';
+import { theme, TINGE } from './theme.js?v=42';
+import { easeEnter, easeExit } from './clock-tiles.js?v=42';
 
 export const GROUNDS = ['Волна', 'Рассыпание', 'Столбцы', 'Облака'];
 const MAX = 6, LIFE = [1900, 4200, 4200, 4200], FLOOR = 52.5;   // сколько нажатий живёт сразу; мс; глубина пола
 const FRAG = `#version 300 es
 precision highp float;
-uniform vec2 o, res; uniform vec4 inv; uniform float k, px, lt; uniform int n; uniform vec4 hit[${MAX}], how[${MAX}]; out vec4 col;
+uniform vec2 o, res; uniform vec4 inv; uniform vec3 wb; uniform float k, px, lt; uniform int n; uniform vec4 hit[${MAX}], how[${MAX}]; out vec4 col;
 float h(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 // a: место нажатия, радиус, сила; b: вариант, время, сдвиг рисунка
@@ -38,6 +38,7 @@ void main() {
   float d = length(p - q), e = max(fwidth(d), .001), dot_ = smoothstep(r + e * .6, r - e * .6, d) * step(.05, on);
   vec3 ink = mix(vec3(.115, .106, .106), vec3(.34, .32, .32), clamp(D.y, 0., 1.));
   ink = mix(ink, mix(vec3(.79, .81, .84), vec3(.5, .53, .57), clamp(D.y, 0., 1.)), lt);
+  ink = ink * wb + (1. - lt) * (1. - wb.b) * .16;                                            // тёплый режим: белый смещён к лампе, фон чуть светлее
   if (h(c + 17.) > .955) ink = mix(ink, mix(vec3(.62, .012, .004), vec3(1., .024, .008), lt), smoothstep(.15, .6, D.y));       // редкие красные искры
   col = vec4(ink * dot_, dot_);
 }`;
@@ -52,7 +53,7 @@ export function mountGround(container) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s);
   }
   gl.linkProgram(prog); gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
-  const U = Object.fromEntries(['o', 'res', 'inv', 'k', 'px', 'lt', 'n', 'hit', 'how'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+  const U = Object.fromEntries(['o', 'res', 'inv', 'k', 'px', 'lt', 'wb', 'n', 'hit', 'how'].map((n) => [n, gl.getUniformLocation(prog, n)]));
   const A = new Float32Array(MAX * 4), B = new Float32Array(MAX * 4);
   let hits = [], px = 1, last = null, dirty = true, frames = 0;
   return {
@@ -77,7 +78,7 @@ export function mountGround(container) {
       });
       const { ux, uy, vx, vy, zy } = w.cam, det = ux * vy - vx * uy;
       gl.uniform2f(U.o, w.ox, w.oy + w.k * FLOOR * zy); gl.uniform2f(U.res, canvas.width, canvas.height); gl.uniform4f(U.inv, vy / det, -vx / det, -uy / det, ux / det);
-      gl.uniform1f(U.k, w.k); gl.uniform1f(U.px, px); gl.uniform1f(U.lt, theme.light ? 1 : 0); gl.uniform1i(U.n, hits.length); gl.uniform4fv(U.hit, A); gl.uniform4fv(U.how, B);
+      gl.uniform1f(U.k, w.k); gl.uniform1f(U.px, px); gl.uniform1f(U.lt, theme.light ? 1 : 0); gl.uniform3f(U.wb, ...(theme.warm ? TINGE : [1, 1, 1])); gl.uniform1i(U.n, hits.length); gl.uniform4fv(U.hit, A); gl.uniform4fv(U.how, B);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     destroy() { canvas.remove(); },

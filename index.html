@@ -6,17 +6,18 @@
 <title>Часы из плашек</title>
 <style>
   @font-face { font-family: Onest; font-weight: 500; src: url(fonts/Onest-Medium.woff2) format('woff2'); }
-  html { --bg: #000; --fg: #e1e5ea; --hot: #fff6f4; --low: #1d1b1b; } html.light { --bg: #e1e5ea; --fg: #000; --hot: #000; --low: #ced3da; }
+  html { --bg: #000; --fg: #e1e5ea; --hot: #fff6f4; --low: #1d1b1b; }
   html, body { margin: 0; background: var(--bg); }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   .scene { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; }
   @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
-  .scene-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; display: flex; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--bg); }
-  @media (max-width: 420px) { .scene-bar { gap: 6px; padding: 8px 6px; } }
+  .scene-bar { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 12px; z-index: 2; display: flex; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--bg); }
+  @media (max-width: 460px) { .scene-bar { flex-wrap: wrap; justify-content: center; gap: 14px 6px; width: 214px; padding: 8px 10px; } }
+  .scene-bar { opacity: 0; pointer-events: none; } .scene-bar:focus-within { opacity: 1; pointer-events: auto; }
   .pill { --n: 2; position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); width: calc(var(--n) * 28px); height: 16px; border-radius: 6px; background: var(--low); color: var(--fg);
     font: 500 9px/1 Onest, "Helvetica Neue", Arial, sans-serif; }
   .pill--slide { width: calc(var(--n) * 18px); transition: --p .5s cubic-bezier(.72, 0, 0, 1); }
-  .pill--word { width: calc(var(--n) * 32px); }
+  .pill--word { width: calc(var(--n) * 32px); } .pill--wide { width: calc(var(--n) * 36px); }
   .pill button, .pill span { display: flex; align-items: center; justify-content: center; padding: 0; }
   .pill button { position: relative; border: 0; margin: 0; background: none; color: inherit; font: inherit; border-radius: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .pill button::after { content: ''; position: absolute; inset: -14px 0; }                       /* нажимать удобно: зона 44 px в высоту */
@@ -31,7 +32,7 @@
 <body>
 <div class="scene" id="scene"></div>
 <script type="module">
-  import { mountScene } from './scene.js?v=38';
+  import { mountScene } from './scene.js?v=42';
   window.__scene = mountScene(document.getElementById('scene'));
 </script>
 </body>

@@ -6,10 +6,10 @@
 // Всё рисуется в плоскости виджета одной матрицей. Подъём над плоскостью — сдвиг в ней: направление «вверх по
 // картинке» в осях плоскости даёт камера (upU, upV), поэтому один и тот же код рисует оба вида.
 
-import { easeEnter, easeExit } from './clock-tiles.js?v=38';
-import { themed, INK_ON_RED } from './theme.js?v=38';
-import { density, hair, sweep } from './camera.js?v=38';
-import { line, glyph } from './strokefont.js?v=38';
+import { easeEnter, easeExit } from './clock-tiles.js?v=42';
+import { themed, INK_ON_RED } from './theme.js?v=42';
+import { density, hair, sweep } from './camera.js?v=42';
+import { line, glyph } from './strokefont.js?v=42';
 
 export const LOOP = 8;          // длина петли ролика, с
 export const BOX = { x: -5, w: 198, h: 198, r: 24 };  // корпус квадратный: на 5 шире рисунка с каждой стороны
@@ -356,8 +356,8 @@ const viewSwitch = (() => {
       pen.text(`${Math.round(cam.angle)}°`, 170.5, 176.8, 8.6, INK.on, 'right');
       for (const [a, b] of cells) pen.plate(a, b, 4, INK.grey);
       pen.flush();
-      const z = 5 + ui.hover * 4;
-      const [dx, dy] = pen.block(x, KNOB.y, KNOB.w, KNOB.h, KNOB.r, ui.hover > 0.01 ? blend(INK.red, '#ff3b30', ui.hover) : INK.red, INK.redEdge, z);
+      const up = (ui.h && ui.h.view) || 0, z = 5 + up * 4;
+      const [dx, dy] = pen.block(x, KNOB.y, KNOB.w, KNOB.h, KNOB.r, INK.red, INK.redEdge, z);
       ctx.save(); ctx.beginPath(); ctx.roundRect(x + dx, KNOB.y + dy, KNOB.w, KNOB.h, KNOB.r); ctx.clip();
       ctx.fillStyle = INK_ON_RED; ctx.beginPath();
       for (const [a, b] of cells) ctx.roundRect(a + dx - 2.05, b + dy - 2.05, 4.1, 4.1, 1.25);
@@ -365,7 +365,6 @@ const viewSwitch = (() => {
     },
   };
 })();
-const blend = (a, b, q) => `rgb(${[1, 3, 5].map((i) => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), q))).join(',')})`;
 
 export const WIDGETS = { steps, sleep, heart, focus, weather, training, today, view: viewSwitch };
 

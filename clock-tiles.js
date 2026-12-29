@@ -7,8 +7,8 @@
 // Наведение — как у плиток хиро главной: верх почти белый, боковина по высоте уходит из розового через красный
 // в темноту. Ступени цвета — слой depth тех плиток (SPLINE.icon.hover). Кривые и длительности наведения — те же, что у плиток хиро главной (prototype/hero-tiles/tiles-hero.js).
 
-import { theme, themed } from './theme.js?v=38';
-import { density, ISO, sweep } from './camera.js?v=38';
+import { theme, themed, tone } from './theme.js?v=42';
+import { density, ISO, sweep } from './camera.js?v=42';
 
 export const EASE_ENTER = [0.72, 0, 0, 1]; // вперёд: появление, подъём наведения
 export const EASE_EXIT = [1, 0, 0.28, 1];  // назад: уход старой цифры, опускание после наведения
@@ -81,9 +81,9 @@ export const DEFAULTS = {
     lift: 13,         // подъём плашки, единицы кадра
     glowTop: '#fff6f4',
     // боковина от верха (0) до основания (1): те же пять ступеней, что у плиток хиро
-    // в инверсии низ уходит не в темноту, а в светлый фон
-    glowSideLight: [[0, [60, 0, 0]], [0.028, [120, 3, 1]], [0.253, [255, 6, 2]], [0.653, [240, 128, 130]], [1, [225, 229, 234]]],
-    glowSide: [[0, [255, 215, 215]], [0.028, [255, 176, 176]], [0.253, [255, 97, 97]], [0.653, [109, 0, 0]], [1, [0, 0, 0]]],
+    // последняя ступень — цвет фона: в темноту ночью, в светлый тон днём
+    glowSideLight: [[0, [60, 0, 0]], [0.028, [120, 3, 1]], [0.253, [255, 6, 2]], [0.653, '#730301'], [1, '#000']],
+    glowSide: [[0, [255, 215, 215]], [0.028, [255, 176, 176]], [0.253, [255, 97, 97]], [0.653, [109, 0, 0]], [1, '#000']],
   },
   view: null,          // () => { cam, ox, oy, k }: камера сцены; без неё — изометрия в кадре FRAME
   pointerTarget: null, // где слушать курсор; по умолчанию canvas
@@ -274,7 +274,7 @@ export function mountClockTiles(container, options = {}) {
   const GLOW_STEP = 0.5;       // слой боковины наведения, CSS px
   const ramp = (stops, d) => {
     let i = 1; while (i < stops.length - 1 && stops[i][0] < d) i++;
-    const [d0, a] = stops[i - 1], [d1, b] = stops[i], q = clamp01((d - d0) / (d1 - d0));
+    const at = (c) => (typeof c === 'string' ? tone(c) : c), d0 = stops[i - 1][0], a = at(stops[i - 1][1]), d1 = stops[i][0], b = at(stops[i][1]), q = clamp01((d - d0) / (d1 - d0));
     return `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * q)).join(',')})`;
   };
 

@@ -7,12 +7,12 @@
 <title>Система плиток</title>
 <style>
   @font-face { font-family: Onest; font-weight: 500; src: url(fonts/Onest-Medium.woff2) format('woff2'); }
-  html { --bg: #000; --fg: #e1e5ea; --soft: #8c8686; --low: #1d1b1b; --mid: #373434; scroll-behavior: smooth; } html.light { --bg: #e1e5ea; --fg: #000; --soft: #5d626a; --low: #ced3da; --mid: #b4bac3; }
+  html { --bg: #000; --fg: #e1e5ea; --soft: #8c8686; --low: #1d1b1b; --mid: #373434; scroll-behavior: smooth; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 500 16px/1.5 Onest, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
   .page { max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px) 120px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 24px 0; }
-  header a { color: inherit; text-decoration: none; } header a:hover { color: #ff0602; }
+  header a { white-space: nowrap; color: inherit; text-decoration: none; } header a:hover { color: #ff0602; }
   h1 { font: 500 clamp(40px, 7vw, 96px)/1 Onest, sans-serif; letter-spacing: -.03em; margin: clamp(32px, 6vw, 88px) 0 24px; }
   h2 { font: 500 clamp(28px, 3.6vw, 48px)/1.1 Onest, sans-serif; letter-spacing: -.02em; margin: 0 0 12px; }
   p { margin: 0; max-width: 640px; color: var(--soft); text-wrap: pretty; } p b, li b { color: var(--fg); font-weight: 500; }
@@ -33,7 +33,7 @@
   .chips button:hover, .go:hover { background: var(--mid); } .chips button[aria-pressed=true] { background: #ff0602; color: #000; } .chips button:disabled { opacity: .3; cursor: default; background: var(--low); }
   .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; } .go--hot { background: #ff0602; color: #000; } .go--hot:hover { background: #ff0602; }
   code { display: block; margin-top: 16px; font: 500 13px/1.5 ui-monospace, Menlo, monospace; color: var(--soft); overflow-wrap: anywhere; }
-  .switches { display: flex; gap: 8px; } .switches div { display: flex; border-radius: 10px; background: var(--low); padding: 3px; }
+  .switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .switches div { display: flex; border-radius: 10px; background: var(--low); padding: 3px; }
   .switches button { border: 0; border-radius: 7px; background: none; color: inherit; font: 500 13px/1 Onest, sans-serif; min-height: 34px; padding: 0 12px; cursor: pointer; } .switches button[aria-pressed=true] { background: #ff0602; color: #000; }
   .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); } @media (max-width: 560px) { .duo { grid-template-columns: repeat(2, 1fr); } header { align-items: flex-start; } }
   /* скругления — сквирклы: у браузера дуга короче, чем в Figma, поэтому радиус больше */
@@ -58,7 +58,7 @@
       <li><strong>198 · 89 · 20</strong><b>корпус, половина, просвет</b>Плитка всегда квадрат. Внутри один корпус или набор половинок.</li>
       <li><strong>8&nbsp;с</strong><b>петля движения</b>Значение едет и&nbsp;стоит. Движение идёт по&nbsp;клеткам: пиксели загораются и&nbsp;гаснут.</li>
     </ul></section>
-  <section><h2>Пиксель</h2><p>Всё круглое, кривое и&nbsp;наклонное складывается из&nbsp;квадратов со&nbsp;скруглением. Гладкой бывает только плашка под&nbsp;текстом.</p><div class="grid" id="atoms"></div></section>
+  <section><h2>Пиксель</h2><p>Всё круглое, кривое и&nbsp;наклонное складывается из&nbsp;квадратов со&nbsp;скруглением. Гладкой бывает только плашка под&nbsp;текстом или&nbsp;значком.</p><div class="grid" id="atoms"></div></section>
   <section><h2>Элементы</h2><p>Крупные объекты. В&nbsp;плитке такой один. Нажмите на&nbsp;элемент, и&nbsp;он откроется в&nbsp;сборщике.</p><div class="grid" id="elements"></div></section>
   <section><h2>Раскладки</h2><p>Где стоит объект и&nbsp;где текст. Одни и&nbsp;те&nbsp;же данные ложатся в&nbsp;любую подходящую раскладку.</p><div class="grid" id="layouts"></div></section>
   <section><h2>Данные выбирают элемент</h2><p>Сначала понять, что показываем, и&nbsp;только потом выбирать рисунок.</p><table id="kinds"></table></section>
@@ -68,6 +68,6 @@
   <section><h2>Часы</h2><p>Время, пояса, день, луна и&nbsp;таймер теми&nbsp;же элементами.</p><div class="grid bare" id="clocks"></div></section>
   <section><h2>Дальше — без конца</h2><p>Каждая плитка собрана по&nbsp;случайному зерну и&nbsp;не&nbsp;нарушает правил. Нажмите на&nbsp;любую, чтобы доработать её в&nbsp;сборщике.</p><div id="endless" style="margin-top:40px"></div></section>
 </div>
-<script type="module" src="system.js?v=38"></script>
+<script type="module" src="system.js?v=42"></script>
 </body>
 </html>

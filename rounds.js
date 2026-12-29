@@ -1,7 +1,7 @@
 // Круглые часы: плитка целиком — диск 198. Набор — по функциям и циферблатам Galaxy Watch, Pixel Watch и Wear OS (Energy Score,
 // животные сна, индекс антиоксидантов, фазы луны, высота, падение, двойной щипок, кольцо-безель, ЭКГ, вода из динамика, живые
 // циферблаты); рисунок и движение свои. Закон тот же: один объект из пикселей и не больше двух строк обычного текста.
-import { INK, LOOP, TAU, H, FILL, FACE, keys, wave, clamp, mix, easeEnter, easeExit, disc, enter, bits, LETTER, clock, discCells, glide, troupe, place, Draw } from './kit.js?v=38';
+import { INK, LOOP, TAU, H, FILL, FACE, keys, wave, clamp, mix, easeEnter, easeExit, disc, enter, bits, LETTER, clock, discCells, glide, troupe, place, Draw } from './kit.js?v=42';
 
 const M = H / 2;
 const K = { on: [INK.on, 1], dim: [INK.wall, 1], hot: [INK.red, 1], text: INK.on, soft: INK.dim };
