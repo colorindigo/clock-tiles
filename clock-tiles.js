@@ -4,8 +4,11 @@
 // Цифры рисуются здесь, на canvas поверх фона.
 //
 // Смена цифры: старые плашки поднимаются и тают (кривая «назад»), новые поднимаются снизу на место (кривая «вперёд»).
-// Наведение: плашка под курсором поднимается и загорается — верх светлеет, боковина красная, под ней красное гнездо.
-// Кривые и длительности наведения — те же, что у плиток хиро главной (prototype/hero-tiles/tiles-hero.js).
+// Наведение — как у плиток хиро главной: верх почти белый, боковина по высоте уходит из розового через красный
+// в темноту. Ступени цвета — слой depth тех плиток (SPLINE.icon.hover). Кривые и длительности наведения — те же, что у плиток хиро главной (prototype/hero-tiles/tiles-hero.js).
+
+import { theme, themed } from './theme.js?v=38';
+import { density, ISO, sweep } from './camera.js?v=38';
 
 export const EASE_ENTER = [0.72, 0, 0, 1]; // вперёд: появление, подъём наведения
 export const EASE_EXIT = [1, 0, 0.28, 1];  // назад: уход старой цифры, опускание после наведения
@@ -22,7 +25,7 @@ export const GEOM = {
   radius: 6.33,     // скругление верха
   side: 2.0,        // видимая толщина плашки под верхом
   stroke: 0.33,     // обводка верха
-  top: '#d4caca',
+  top: '#e1e5ea',
   edge: '#696464',
 };
 // Начало решётки телефона: центр клетки (0, 0) первой цифры, в координатах плоскости.
@@ -47,24 +50,42 @@ export const GLYPHS = {
   9: [[0,0,2,'v'],[1,0,1,'s'],[2,0,1,'s'],[3,0,1,'s'],[3,1,2,'v'],[1,2,1,'s'],[2,2,1,'s'],[3,3,1,'s'],[1,4,2,'h']],
 };
 
+// Начертание цифр: решётка, размер плашки и буквы. Пара цифр всегда стоит по центру своей секции телефона.
+export const DIGITS_PHONE = { glyphs: GLYPHS, pitch: GEOM.pitch, face: GEOM.face, long: GEOM.long, radius: GEOM.radius, line: true, rowMs: 34, at: (k) => [BOX[k] * GEOM.pitch, 0] };
+/** Цифры виджетов: 5 × 7 одинаковых плашек. Плашка чуть толще, чем у цифр макета; телефон под них вырастает (GROW).
+ *  cells(d) → [[колонка, ряд], …]; size и radius — доли шага. Цифры стоят по центру экрана, секции — на шаге DOT_SECTION. */
+export const DOT_SECTION = 296, SCREEN_MID = [469.7, 910.45];
+export function dotDigits(cells, { pitch = 23.2, size = 0.97, radius = 0.3 } = {}) {
+  const du = SCREEN_MID[0] - PHONES[0].u0, dv = SCREEN_MID[1] - PHONES[0].v0;
+  return {
+    glyphs: Array.from({ length: 10 }, (_, d) => cells(d).map(([c, r]) => [c, r, 1, 's'])),
+    pitch, face: pitch * size, long: pitch * (1 + size), radius: pitch * size * radius, line: false, rowMs: 24,
+    at: (k) => [du + ((k >> 1) - 1) * DOT_SECTION + (k % 2 ? 1 : -5) * pitch, dv - 3 * pitch],
+  };
+}
+
 export const DEFAULTS = {
+  digits: DIGITS_PHONE,
   change: {
     outMs: 520,       // старая плашка: подъём и таяние, кривая «назад»
     outRise: 26,      // на сколько поднимается, единицы кадра
     inMs: 560,        // новая плашка: подъём снизу на место, кривая «вперёд»
     inDepth: 22,      // откуда поднимается: столько ниже своего места
     inAfterMs: 140,   // новая цифра стартует через столько после старой
-    rowMs: 34,        // волна по рядам цифры: сверху вниз
+                      // волна по рядам цифры, сверху вниз, — rowMs начертания
     colMs: 12,        // и внутри ряда
   },
   hover: {
     riseMs: 500,      // как у плиток хиро: подъём, кривая «вперёд»
     fallMs: 1000,     // опускание, кривая «назад»
-    lift: 9,          // подъём плашки, единицы кадра
+    lift: 13,         // подъём плашки, единицы кадра
     glowTop: '#fff6f4',
-    glowSideTop: '#ff8a8a',
-    glowSideBottom: '#ff0602', // красный из той же иллюстрации (двоеточие)
+    // боковина от верха (0) до основания (1): те же пять ступеней, что у плиток хиро
+    // в инверсии низ уходит не в темноту, а в светлый фон
+    glowSideLight: [[0, [60, 0, 0]], [0.028, [120, 3, 1]], [0.253, [255, 6, 2]], [0.653, [240, 128, 130]], [1, [225, 229, 234]]],
+    glowSide: [[0, [255, 215, 215]], [0.028, [255, 176, 176]], [0.253, [255, 97, 97]], [0.653, [109, 0, 0]], [1, [0, 0, 0]]],
   },
+  view: null,          // () => { cam, ox, oy, k }: камера сцены; без неё — изометрия в кадре FRAME
   pointerTarget: null, // где слушать курсор; по умолчанию canvas
   debug: false,
 };
@@ -90,20 +111,18 @@ export const easeEnter = makeEase(EASE_ENTER);
 export const easeExit = makeEase(EASE_EXIT);
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
-const toFrame = (u, v) => [(u + v) * COS30, (v - u) / 2];
-
 /* ---------- Плашка ---------- */
-function makePlate(phone, slot, [c, r, len, dir]) {
-  const P = GEOM.pitch, col = BOX[slot] + c;
-  let u = phone.u0 + col * P, v = phone.v0 + r * P;
+function makePlate(phone, slot, [c, r, len, dir], D) {
+  const P = D.pitch, [du, dv] = D.at(slot);
+  let u = phone.u0 + du + c * P, v = phone.v0 + dv + r * P;
   if (dir === 'h') u += P / 2;
   if (dir === 'v') v += P / 2;
-  const [fx, fy] = toFrame(u, v), x = fx - FRAME.x0, y = fy - FRAME.y0;
   return {
     key: `${c},${r},${len},${dir}`, c, r,
-    x, y,                                    // центр верха в покое, единицы кадра
-    lu: dir === 'h' ? GEOM.long : GEOM.face, // размер вдоль колонок
-    lv: dir === 'v' ? GEOM.long : GEOM.face, // вдоль рядов
+    u, v,                                    // центр верха в покое, координаты плоскости экрана
+    lu: dir === 'h' ? D.long : D.face,       // размер вдоль колонок
+    lv: dir === 'v' ? D.long : D.face,       // вдоль рядов
+    rad: D.radius, line: D.line,
     state: 'idle', t0: 0, delay: 0, z0: 0, a0: 1,
     z: 0, a: 1,                              // подъём смены (вверх по экрану) и прозрачность
     h: 0, hFrom: 0, hTarget: 0, hT0: -1e9,   // наведение
@@ -122,7 +141,12 @@ export function mountClockTiles(container, options = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
   container.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
+  const ctx = themed(canvas.getContext('2d'));
+  // точка (u, v) на высоте z → CSS px: ox + k·(u·ux + v·vx), oy + k·(u·uy + v·vy − z)
+  let own = null;
+  const view = () => (o.view ? o.view() : own);
+  const place = (p, w) => [w.ox + w.k * (p.u * w.cam.ux + p.v * w.cam.vx), w.oy + w.k * (p.u * w.cam.uy + p.v * w.cam.vy)];
+  const rise = (p, w) => (p.z + o.hover.lift * p.h) * w.cam.lift;   // на сколько верх выше своего места по картинке
 
   // время: настоящее или замороженное для проверки по кадрам
   const t0 = performance.now();
@@ -135,25 +159,26 @@ export function mountClockTiles(container, options = {}) {
     const d = new Date(Date.now() + shiftMs);
     return [d.getHours(), d.getMinutes(), d.getSeconds()].flatMap((n) => [Math.floor(n / 10), n % 10]);
   };
+  let D = o.digits;
   const phones = PHONES.map((ph) => {
-    const slots = fmt().map((d, k) => ({ digit: d, plates: GLYPHS[d].map((g) => makePlate(ph, k, g)) }));
+    const slots = fmt().map((d, k) => ({ digit: d, plates: D.glyphs[d].map((g) => makePlate(ph, k, g, D)) }));
     return { ...ph, slots };
   });
 
-  function changeSlot(phone, k, digit, now) {
+  function changeSlot(phone, k, digit, now, force = false) {
     const slot = phone.slots[k];
-    if (slot.digit === digit) return;
+    if (slot.digit === digit && !force) return;
     slot.digit = digit;
     const ch = o.change;
     for (const p of slot.plates) {
       if (p.state === 'out') continue;
       p.state = 'out'; p.z0 = p.z; p.a0 = p.a; p.t0 = now;
-      p.delay = reduced ? 0 : p.r * ch.rowMs + p.c * ch.colMs;
+      p.delay = reduced ? 0 : p.r * D.rowMs + p.c * ch.colMs;
     }
-    for (const g of GLYPHS[digit]) {
-      const p = makePlate(phone, k, g);
+    for (const g of D.glyphs[digit]) {
+      const p = makePlate(phone, k, g, D);
       p.state = 'in'; p.t0 = now + (reduced ? 0 : ch.inAfterMs);
-      p.delay = reduced ? 0 : p.r * ch.rowMs + p.c * ch.colMs;
+      p.delay = reduced ? 0 : p.r * D.rowMs + p.c * ch.colMs;
       p.z = -ch.inDepth; p.a = 0;
       slot.plates.push(p);
     }
@@ -164,25 +189,30 @@ export function mountClockTiles(container, options = {}) {
   }
 
   /* ---------- Курсор ---------- */
-  let pointer = null; // в единицах кадра
+  let pointer = null; // CSS px холста
   const target = o.pointerTarget || canvas;
   const onMove = (e) => {
     const r = canvas.getBoundingClientRect();
-    pointer = [((e.clientX - r.left) / r.width) * FRAME.w, ((e.clientY - r.top) / r.height) * FRAME.h];
+    pointer = [e.clientX - r.left, e.clientY - r.top];
   };
   const onLeave = () => { pointer = null; };
   target.addEventListener('pointermove', onMove);
   target.addEventListener('pointerdown', onMove);
   target.addEventListener('pointerleave', onLeave);
 
-  // попадание в верх плашки на её текущей высоте: точка переводится в оси U, V плашки
-  const hitPlate = (p, px, py) => {
+  // попадание в плашку целиком, от основания до поднятого верха: иначе она уходит вверх из-под курсора и гаснет
+  const hitPlate = (p, w) => {
     if (p.a < 0.5) return false;
-    const lift = p.z + o.hover.lift * p.h;
-    const dx = px - p.x, dy = py - (p.y - lift);
-    const lu = dx / (2 * COS30) - dy;   // проекция на U
-    const lv = dx / (2 * COS30) + dy;   // на V
-    return Math.abs(lu) <= p.lu / 2 && Math.abs(lv) <= p.lv / 2;
+    const [X, Y] = place(p, w), { ux, uy, vx, vy, det } = w.cam, z0 = p.z * w.cam.lift;
+    const x = (pointer[0] - X) / w.k, y = (pointer[1] - Y) / w.k + z0;
+    // точка на высоте L над основанием: (du, dv) = A + L·B; ищем L, при котором обе координаты внутри верха
+    let lo = 0, hi = o.hover.lift * p.h * w.cam.lift;
+    for (const [A, B, half] of [[(x * vy - y * vx) / det, -vx / det, p.lu / 2], [(ux * y - uy * x) / det, ux / det, p.lv / 2]]) {
+      if (Math.abs(B) < 1e-9) { if (Math.abs(A) > half) return false; continue; }
+      const l1 = (-half - A) / B, l2 = (half - A) / B;
+      lo = Math.max(lo, Math.min(l1, l2)); hi = Math.min(hi, Math.max(l1, l2));
+    }
+    return lo <= hi;
   };
 
   /* ---------- Обновление ---------- */
@@ -209,11 +239,12 @@ export function mountClockTiles(container, options = {}) {
     }
     order = [];
     for (const ph of phones) for (const s of ph.slots) for (const p of s.plates) order.push(p);
-    order.sort((a, b) => a.y - b.y || a.x - b.x);
+    const w = view(), { ux, uy, vx, vy } = w.cam;
+    order.sort((a, b) => (a.u - b.u) * uy + (a.v - b.v) * vy || (a.u - b.u) * ux + (a.v - b.v) * vx);
 
     // наведение: самая ближняя плашка под курсором
     let hit = null;
-    if (pointer) for (let i = order.length - 1; i >= 0; i--) if (hitPlate(order[i], pointer[0], pointer[1])) { hit = order[i]; break; }
+    if (pointer) for (let i = order.length - 1; i >= 0; i--) if (hitPlate(order[i], w)) { hit = order[i]; break; }
     for (const p of order) {
       const want = p === hit ? 1 : 0;
       if (want !== p.hTarget) { p.hTarget = want; p.hFrom = p.h; p.hT0 = now; }
@@ -229,75 +260,55 @@ export function mountClockTiles(container, options = {}) {
   }
 
   /* ---------- Рисование ---------- */
-  let scale = 1;
+  let scale = 1, dirty = true, drawn = null;   // drawn — камера последнего кадра
   function resize() {
     const r = container.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = density(r.width, r.height);
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
-    scale = canvas.width / FRAME.w;
+    scale = dpr;
+    own = { cam: ISO, ox: -FRAME.x0 * r.width / FRAME.w, oy: -FRAME.y0 * r.width / FRAME.w, k: r.width / FRAME.w };
     dirty = true;
   }
 
-  const R = GEOM.radius, K = Math.SQRT1_2;
-  // крайние левая и правая точки скруглённого ромба относительно центра верха — по ним идёт боковина
-  const extremes = (lu, lv) => {
-    const lx = -lu / 2 + R - R * K, ly = -lv / 2 + R - R * K;   // левый угол (локальные 0,0)
-    const rx = lu / 2 - R + R * K, ry = lv / 2 - R + R * K;     // правый угол (локальные w,h)
-    return [[(lx + ly) * COS30, (ly - lx) / 2], [(rx + ry) * COS30, (ry - rx) / 2]];
-  };
-  const face = (p, cx, cy) => {
-    ctx.setTransform(scale * COS30, -scale * 0.5, scale * COS30, scale * 0.5, scale * cx, scale * cy);
-    ctx.beginPath();
-    ctx.roundRect(-p.lu / 2, -p.lv / 2, p.lu, p.lv, R);
-  };
-  const sidePath = (p, cx, cy, H) => {
-    // низ — тот же ромб на H ниже, между ними — полоса от левой крайней точки до правой
-    face(p, cx, cy + H); ctx.fill();
-    const [[lx, ly], [rx, ry]] = extremes(p.lu, p.lv);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.beginPath();
-    ctx.moveTo(cx + lx, cy + ly); ctx.lineTo(cx + rx, cy + ry);
-    ctx.lineTo(cx + rx, cy + ry + H); ctx.lineTo(cx + lx, cy + ly + H);
-    ctx.closePath(); ctx.fill();
+  const GLOW_STEP = 0.5;       // слой боковины наведения, CSS px
+  const ramp = (stops, d) => {
+    let i = 1; while (i < stops.length - 1 && stops[i][0] < d) i++;
+    const [d0, a] = stops[i - 1], [d1, b] = stops[i], q = clamp01((d - d0) / (d1 - d0));
+    return `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * q)).join(',')})`;
   };
 
   function draw() {
+    const w = view(), { cam } = w, S = w.k * scale;
+    drawn = w;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const hv = o.hover;
     for (const p of order) {
       if (p.a <= 0.002 || (only && !only(p))) continue;
-      const lift = p.z + hv.lift * p.h;
-      const cy = p.y - lift, H = GEOM.side + hv.lift * p.h;   // подъём наведения вытягивает боковину до экрана
+      const [X, Y] = place(p, w), up = rise(p, w);
+      const seat = (z) => ctx.setTransform(S * cam.ux, S * cam.uy, S * cam.vx, S * cam.vy, scale * X, scale * Y - S * z);
+      const face = () => { ctx.beginPath(); ctx.roundRect(-p.lu / 2, -p.lv / 2, p.lu, p.lv, p.rad); };
+      const side = (len) => { ctx.beginPath(); sweep(ctx, cam, -p.lu / 2, -p.lv / 2, p.lu, p.lv, p.rad, len); ctx.fill(); };
+      const rest = GEOM.side * cam.zy + hv.lift * p.h * cam.lift;   // подъём наведения вытягивает боковину до экрана
       ctx.globalAlpha = p.a;
-      // красное гнездо на экране под горящей плашкой
+      seat(up);
+      if (p.h < 1) { ctx.fillStyle = GEOM.edge; side(rest); }
       if (p.h > 0.01) {
-        ctx.save();
-        face(p, p.x, p.y + GEOM.side);
-        ctx.shadowColor = `rgba(255, 6, 2, ${0.7 * p.h})`;
-        ctx.shadowBlur = 22 * scale;
-        ctx.fillStyle = `rgba(255, 6, 2, ${0.45 * p.h})`;
-        ctx.fill();
-        ctx.restore();
-      }
-      // боковина
-      ctx.fillStyle = GEOM.edge;
-      sidePath(p, p.x, cy, H);
-      if (p.h > 0.01) {
+        // слои от основания к верху: цвет зависит только от высоты, как у плиток хиро
+        const n = Math.max(2, Math.ceil(rest * w.k / GLOW_STEP));
         ctx.globalAlpha = p.a * p.h;
-        const g = ctx.createLinearGradient(0, (cy - 6) * scale, 0, (cy + H + 10) * scale);
-        g.addColorStop(0, hv.glowSideTop); g.addColorStop(1, hv.glowSideBottom);
-        ctx.fillStyle = g;   // градиент в координатах экрана: задаётся при единичной матрице
-        sidePath(p, p.x, cy, H);
-        ctx.globalAlpha = p.a;
+        for (let i = n; i > 0; i--) {
+          seat(up - rest * (i - 1) / n);
+          ctx.fillStyle = ramp(theme.light ? hv.glowSideLight : hv.glowSide, i / n); side(rest / n);
+        }
+        ctx.globalAlpha = p.a; seat(up);
       }
-      // верх
-      face(p, p.x, cy);
+      face();
       ctx.fillStyle = GEOM.top; ctx.fill();
       if (p.h > 0.01) { ctx.globalAlpha = p.a * p.h; ctx.fillStyle = hv.glowTop; ctx.fill(); ctx.globalAlpha = p.a; }
-      ctx.lineWidth = GEOM.stroke; ctx.strokeStyle = GEOM.edge; ctx.globalAlpha = p.a * (1 - p.h);
-      ctx.stroke();
+      // обводка разделяет плашки, стоящие вплотную; между плашками с просветом она лишняя
+      if (p.line) { ctx.lineWidth = GEOM.stroke; ctx.strokeStyle = GEOM.edge; ctx.globalAlpha = p.a * (1 - p.h); ctx.stroke(); }
     }
     ctx.globalAlpha = 1;
   }
@@ -305,14 +316,14 @@ export function mountClockTiles(container, options = {}) {
   /* ---------- Цикл ---------- */
   let ticksPaused = false; // отладка: часы стоят, цифры меняет только tick(i)
   let only = null;   // отладка: рисовать только плашки, прошедшие фильтр
-  let raf = 0, visible = true, dirty = true, lastPointer = null, onFrame = null;
+  let raf = 0, visible = true, lastPointer = null, onFrame = null;
   function loop() {
     raf = requestAnimationFrame(loop);
     if (!visible && frozen == null) return;
     const now = clock();
     const animating = update(now);
     const pointerMoved = pointer !== lastPointer; lastPointer = pointer;
-    if (animating || dirty || pointerMoved || frozen != null) { draw(); dirty = false; }
+    if (animating || dirty || pointerMoved || frozen != null || view() !== drawn) { draw(); dirty = false; }
     if (onFrame) onFrame(now - t0);
   }
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
@@ -321,16 +332,24 @@ export function mountClockTiles(container, options = {}) {
   raf = requestAnimationFrame(loop);
 
   return {
+    /** Сменить начертание: старые цифры уходят вверх, новые поднимаются, волной по секциям. */
+    setDigits(next) {
+      if (next === D) return; D = next; const now = clock();
+      for (const ph of phones) fmt().forEach((d, k) => changeSlot(ph, k, d, now + (reduced ? 0 : k * 60), true));
+    },
+    /** Перерисовать: сменилась тема. */
+    repaint() { dirty = true; },
     /** Отладка: остановить время на ms от старта (null — пустить снова). */
     freeze(ms) { frozen = ms == null ? null : t0 + ms; if (ms != null) { update(frozen); draw(); } },
     /** Отладка: перемотать часы на ms вперёд (по умолчанию секунда) и сыграть смену сейчас. */
     tick(i = 0, ms = 1000) { shiftMs += ms; const now = clock(); sync(phones[i], now); update(now); draw(); },
     /** Отладка: где плашки сейчас — центр верха с подъёмом, в CSS px контейнера. */
     probe() {
-      const k = canvas.getBoundingClientRect().width / FRAME.w;
-      return phones.map((ph) => ph.slots.map((s) => s.plates.map((p) => ({
-        key: p.key, state: p.state, x: p.x * k, y: (p.y - p.z - o.hover.lift * p.h) * k, a: +p.a.toFixed(3), h: +p.h.toFixed(3),
-      }))));
+      const w = view();
+      return phones.map((ph) => ph.slots.map((s) => s.plates.map((p) => {
+        const [x, y] = place(p, w);
+        return { key: p.key, state: p.state, x, y: y - rise(p, w) * w.k, a: +p.a.toFixed(3), h: +p.h.toFixed(3) };
+      })));
     },
     /** Отладка: остановить и пустить автоматические тики. */
     pauseTicks(v = true) { ticksPaused = v; if (!v) shiftMs = 0; },
@@ -341,6 +360,7 @@ export function mountClockTiles(container, options = {}) {
     digits() { return phones.map((ph) => ph.slots.map((s) => s.digit).join('')); },
     set onFrame(fn) { onFrame = fn; },
     elapsed() { return clock() - t0; },
+    canvas,
     destroy() {
       cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       target.removeEventListener('pointermove', onMove);

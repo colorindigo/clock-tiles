@@ -5,20 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Часы из плашек</title>
 <style>
-  html, body { margin: 0; min-height: 100%; background: #000; }
-  body { display: grid; place-items: center; min-height: 100vh; }
-  /* кадр 817 × 652 вокруг телефона: фон — телефон без цифр, поверх canvas с плашками; вписан в экран */
-  .clock {
-    position: relative; width: min(100vw, 100vh * 817 / 652); aspect-ratio: 817 / 652;
-    background: url(bg-long.svg?v=1) center / 100% 100% no-repeat;
-  }
+  @font-face { font-family: Onest; font-weight: 500; src: url(fonts/Onest-Medium.woff2) format('woff2'); }
+  html { --bg: #000; --fg: #e1e5ea; --hot: #fff6f4; --low: #1d1b1b; } html.light { --bg: #e1e5ea; --fg: #000; --hot: #000; --low: #ced3da; }
+  html, body { margin: 0; background: var(--bg); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  .scene { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; }
+  @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+  .scene-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; display: flex; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--bg); }
+  @media (max-width: 420px) { .scene-bar { gap: 6px; padding: 8px 6px; } }
+  .pill { --n: 2; position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); width: calc(var(--n) * 28px); height: 16px; border-radius: 6px; background: var(--low); color: var(--fg);
+    font: 500 9px/1 Onest, "Helvetica Neue", Arial, sans-serif; }
+  .pill--slide { width: calc(var(--n) * 18px); transition: --p .5s cubic-bezier(.72, 0, 0, 1); }
+  .pill--word { width: calc(var(--n) * 32px); }
+  .pill button, .pill span { display: flex; align-items: center; justify-content: center; padding: 0; }
+  .pill button { position: relative; border: 0; margin: 0; background: none; color: inherit; font: inherit; border-radius: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pill button::after { content: ''; position: absolute; inset: -14px 0; }                       /* нажимать удобно: зона 44 px в высоту */
+  .pill button:hover { color: var(--hot); }
+  .pill button:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
+  .pill__on { --w: calc((100% - 3px) / var(--n)); position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); background: #ff0602; color: #000; pointer-events: none;
+    clip-path: inset(1.5px calc(1.5px + (var(--n) - 1 - var(--p)) * var(--w)) 1.5px calc(1.5px + var(--p) * var(--w)) round 4.5px); }
+  /* скругления — сквирклы: у браузера дуга короче, чем в Figma, поэтому радиус больше */
+  @supports (corner-shape: squircle) { .scene-bar, .pill, .pill button { corner-shape: squircle; } .scene-bar { border-radius: 24px; } .pill, .pill button { border-radius: 10px; } }
 </style>
 </head>
 <body>
-<div class="clock" id="clock"></div>
+<div class="scene" id="scene"></div>
 <script type="module">
-  import { mountClockTiles } from './clock-tiles.js?v=5';
-  window.__clock = mountClockTiles(document.getElementById('clock'));
+  import { mountScene } from './scene.js?v=38';
+  window.__scene = mountScene(document.getElementById('scene'));
 </script>
 </body>
 </html>

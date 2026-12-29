@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Удлиняет телефон на одну секцию цифр: phone-source.svg → ../bg-long.svg.
+"""Удлиняет телефон на одну секцию цифр: phone-source.svg → ../bg-long.svg (заставки) и слои сцены с виджетами:
+../scene-device.svg — телефон, ../scene-decor.svg — карточки, стоявшие за ним (их двигает раскладка сцены).
 
 Источник — SVG группы 6583:68794 из Figma. Контуры корпуса разрезаются поперёк посередине, всё правее разреза
 сдвигается вдоль оси колонок на 11 клеток (секция — две цифры и двоеточие), прямые рёбра между половинами растут сами.
@@ -87,3 +88,30 @@ x, y, w, h = VIEW
 svg = re.sub(r'<svg [^>]*>', f'<svg width="{w}" height="{h}" viewBox="{x - OX:.2f} {y - OY:.2f} {w} {h}" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">', svg, count=1)
 open(os.path.join(HERE, '..', 'bg-long.svg'), 'w').write(svg)
 print('точек сдвинуто', moved, 'на месте', kept, 'байт', len(svg))
+
+# --- слои сцены с виджетами: общий кадр шире, карточки за телефоном отдельно
+SCENE = (600, -420, 1260, 1210)         # кадр слоёв в координатах фрейма — тот же LAYER, что в scene.js
+DECOR = [('Group 244904', None), ('Group 2131329133', None), ('Star 20', 'Star 24'), ('Group_34', None)]
+NEIGHBOUR = 'Rectangle 161125685'       # линия соседнего телефона, раньше её отрезал край кадра
+decor, device = {}, dict(out)
+for name, last in DECOR:
+    a, b = block(name)
+    if last: b = block(last)[1]
+    for k in range(a, b + 1): decor[k] = device.pop(k)
+device.pop(block(NEIGHBOUR)[0])
+
+def clean(body):
+    used = set(re.findall(r'#(\w+)"', body)) | set(re.findall(r'url\(#(\w+)\)', body))
+    body = re.sub(r' id="([^"]*)"', lambda m: m[0] if m[1] in used else '', body)
+    return re.sub(r'<path id="(stroke\d+_\w+)"[^>]*/>\n?', lambda m: m[0] if f'#{m[1]}"' in body or f'#{m[1]})' in body else '', body)
+
+def write(name, body):
+    x, y, w, h = SCENE
+    head = f'<svg width="{w}" height="{h}" viewBox="{x - OX:.2f} {y - OY:.2f} {w} {h}" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+    open(os.path.join(HERE, '..', name), 'w').write(head + '\n' + body + '\n</svg>\n')
+    print(name, len(body))
+
+inner = '\n'.join(device[k] for k in sorted(device) if not L[k].startswith(('<svg', '</svg')))
+write('scene-device.svg', clean(inner))
+inner = '\n'.join(decor[k] for k in sorted(decor)) + '\n' + '\n'.join(L[k] for k in range(len(L)) if L[k].startswith('<path id="stroke') and L[k - 1] is not None and k > block('Group_34')[1])
+write('scene-decor.svg', clean(re.sub(r'\n<path id="stroke[^\n]*', '', inner)))
